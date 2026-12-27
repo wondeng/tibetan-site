@@ -1,112 +1,47 @@
-# Tibetan Language Program — Prof. Sonam
-**Columbia University · MESAAS**
-Tibetan Learning Website for Cornell, NYU and Columbia Students
-A Next.js website for the Tibetan Language Program, with Supabase for lesson storage and file uploads, and Vercel for hosting.
+# Tibetan Language Program
 
----
+An interactive site for learning to read Tibetan, made for Professor Sonam's courses at Columbia University (MESAAS).
 
-## Stack
-- **Framework**: Next.js 14 (App Router)
-- **Database + Storage**: Supabase (free tier)
-- **Hosting**: Vercel (free tier)
-- **Auth**: .edu email gate (client-side) + optional access code
+- **Entrance**: sign in, create an account, or continue as a guest, then choose a level
+- **Beginner**: alphabet with tracing, syllable builder, first words
+- **Intermediate**: short texts, particle drills, honorifics, news vocabulary
+- **Advanced**: classical texts with tap-to-gloss, all particles, verb stems, philosophy and literature
+- **Practice**: flashcards and quizzes with spaced review, including words saved while reading
+- **Lessons**: video, audio and files for each course, managed by the professor at `/teach`
+- **Prayer flags**: WebGL cloth that a gust tears loose when you enter or scroll (it hangs still for people who prefer reduced motion)
 
----
+Built with Next.js, Supabase and Vercel. Guests' progress stays in their browser; signed-in students' progress follows them.
 
-## Setup — Step by step
-
-### 1. Set up Supabase (5 minutes)
-
-1. Go to [supabase.com](https://supabase.com) → **New project**
-2. Give it a name (e.g. `tibetan-site`) and choose a region
-3. Once created, click **SQL Editor** → **New query**
-4. Paste the entire contents of `supabase-schema.sql` and click **Run**
-5. Go to **Settings → API** and copy:
-   - `Project URL` → this is your `NEXT_PUBLIC_SUPABASE_URL`
-   - `anon / public` key → this is your `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-
-### 2. Configure environment variables locally
-
-```bash
-cp .env.example .env.local
-```
-
-Edit `.env.local` and fill in your Supabase credentials:
-```
-NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-NEXT_PUBLIC_ADMIN_ACCESS_CODE=TIBET2025
-```
-
-Change `TIBET2025` to any code you want to give to Prof. Sonam for non-.edu access.
-
-### 3. Run locally
+## Run it
 
 ```bash
 npm install
+cp .env.example .env.local   # then add your Supabase URL and anon key
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000)
+Without a working database the site still runs, and course pages show sample lessons.
 
-### 4. Deploy to Vercel (5 minutes)
+## Set up the database
 
-1. Push this folder to a new GitHub repository
-2. Go to [vercel.com](https://vercel.com) → **Add New Project** → import your repo
-3. In the **Environment Variables** section, add the same three variables from your `.env.local`
-4. Click **Deploy**
+1. In [Supabase](https://supabase.com/dashboard), restore the old project or create a new one.
+2. Open **SQL Editor**, paste in all of `supabase-schema.sql`, and run it. It keeps any existing lessons.
+3. In **Authentication > Users**, add the professor with an email and password.
+4. In the SQL Editor, run this with that email:
+   `insert into editors select id from auth.users where email = '...';`
+5. Put the project URL and anon key in `.env.local` and in Vercel's environment variables, then redeploy.
 
-That's it — your site is live! Vercel gives you a URL like `tibetan-columbia.vercel.app`.
+6. In **Authentication > URL Configuration**, set the Site URL to the live site.
+7. For student sign-ups, Supabase's built-in email only reaches your own team. Either connect an email service under **Authentication > SMTP**, or turn off "Confirm email" (then password reset emails won't reach students).
 
----
+Only people in the `editors` table can add, change or delete lessons. The database enforces this.
 
-## How Prof. Sonam uploads content
+## Add recordings
 
-1. Navigate to any page on the site
-2. Click **+ Upload Content** in the top nav
-3. Fill in:
-   - **Level** (Elementary / Intermediate / Advanced)
-   - **Semester** (Fall / Spring)
-   - **Lesson title** and **description**
-   - Optionally: a YouTube URL, a PDF/audio file, or an external article link
-4. Click **Add lesson to curriculum** — it saves to Supabase instantly
+Name each recording as listed in [docs/recordings.md](docs/recordings.md), put it in `public/audio/`, and push. Its play button appears on the next deploy.
 
-Files (PDFs, audio recordings) are stored in Supabase Storage and publicly accessible via a permanent URL.
+## Where things are
 
----
-
-## File structure
-
-```
-src/
-  app/
-    page.tsx              ← About page
-    elementary/page.tsx   ← Elementary course
-    intermediate/page.tsx ← Intermediate course
-    advanced/page.tsx     ← Advanced course
-    assessment/page.tsx   ← Assessments
-    layout.tsx            ← Root layout
-  components/
-    AuthGate.tsx          ← .edu login screen
-    Nav.tsx               ← Top navigation
-    SiteShell.tsx         ← Auth wrapper
-    CoursePage.tsx        ← Shared course template
-    LessonCard.tsx        ← Expandable lesson card
-    UploadModal.tsx       ← Professor upload form
-  lib/
-    supabase.ts           ← Database queries + file uploads
-    auth.tsx              ← Auth context (.edu gate)
-  styles/
-    globals.css           ← Global CSS variables + fonts
-supabase-schema.sql       ← Run once in Supabase SQL editor
-.env.example              ← Copy to .env.local
-```
-
----
-
-## Customizing
-
-- **Change the access code**: update `NEXT_PUBLIC_ADMIN_ACCESS_CODE` in Vercel environment variables
-- **Add Prof. Sonam's bio/photo**: edit `src/app/page.tsx`
-- **Restrict upload to admin only**: add a separate admin password check in `UploadModal.tsx`
-- **Custom domain**: In Vercel → your project → Settings → Domains → add `tibetan.columbia.edu` (requires Columbia IT to set a DNS CNAME)
+- `src/data/`: letters, spelling and pronunciation rules, reading texts, grammar, practice sets, sample lessons
+- `src/components/`: the interactive parts
+- `src/lib/`: database, audio lookup, review progress

@@ -1,8 +1,6 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {
-  images: {
-    domains: ['img.youtube.com'],
+module.exports = {
+  async redirects() {
+    return [{ source: '/assessment', destination: '/practice', permanent: true }]
   },
 }
-
-module.exports = nextConfig

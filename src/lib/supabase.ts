@@ -1,23 +1,14 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, SupabaseClient } from '@supabase/supabase-js'
+import { SAMPLE_LESSONS } from '@/data/sample-lessons'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+/** Null when the site has no database configured; pages then show the sample lessons. */
+export const supabase: SupabaseClient | null = url && key ? createClient(url, key) : null
 
-export type Lesson = {
-  id: string
-  created_at: string
-  level: 'elementary' | 'intermediate' | 'advanced'
-  semester: 'fall' | 'spring'
-  lesson_number: number
-  title: string
-  description: string | null
-  youtube_url: string | null
-  article_url: string | null
-  published: boolean
-  lesson_files?: LessonFile[]
-}
+export type Level = 'elementary' | 'intermediate' | 'advanced'
+export type Semester = 'fall' | 'spring'
 
 export type LessonFile = {
   id: string
@@ -28,89 +19,99 @@ export type LessonFile = {
   public_url: string | null
 }
 
-export async function getLessons(level: string, semester: string): Promise<Lesson[]> {
-  const { data, error } = await supabase
-    .from('lessons')
-    .select(`*, lesson_files(*)`)
-    .eq('level', level)
-    .eq('semester', semester)
-    .eq('published', true)
-    .order('lesson_number', { ascending: true })
-
-  if (error) {
-    console.error('Error fetching lessons:', error)
-    return []
-  }
-  return data || []
-}
-
-export async function addLesson(lesson: {
-  level: string
-  semester: string
+export type Lesson = {
+  id: string
+  created_at: string
+  level: Level
+  semester: Semester
+  lesson_number: number
   title: string
-  description: string
-  youtube_url: string
-  article_url: string
-}): Promise<{ id: string } | null> {
-  // Get next lesson number
-  const { data: existing } = await supabase
-    .from('lessons')
-    .select('lesson_number')
-    .eq('level', lesson.level)
-    .eq('semester', lesson.semester)
-    .order('lesson_number', { ascending: false })
-    .limit(1)
-
-  const nextNum = existing && existing.length > 0 ? existing[0].lesson_number + 1 : 1
-
-  const { data, error } = await supabase
-    .from('lessons')
-    .insert({
-      ...lesson,
-      lesson_number: nextNum,
-      youtube_url: lesson.youtube_url || null,
-      article_url: lesson.article_url || null,
-    })
-    .select('id')
-    .single()
-
-  if (error) {
-    console.error('Error adding lesson:', error)
-    return null
-  }
-  return data
+  description: string | null
+  youtube_url: string | null
+  article_url: string | null
+  deck?: string | null
+  published: boolean
+  lesson_files?: LessonFile[]
 }
 
-export async function uploadLessonFile(
-  lessonId: string,
-  file: File
-): Promise<string | null> {
-  const ext = file.name.split('.').pop()?.toLowerCase()
-  const fileType = ['mp3', 'wav', 'm4a', 'ogg'].includes(ext || '') ? 'audio' : ext === 'pdf' ? 'pdf' : 'other'
-  const filePath = `${lessonId}/${Date.now()}-${file.name}`
+export type LessonInput = Omit<Lesson, 'id' | 'created_at' | 'lesson_files'>
 
-  const { error: uploadError } = await supabase.storage
-    .from('lesson-files')
-    .upload(filePath, file)
+function db(): SupabaseClient {
+  if (!supabase) throw new Error('The database is not set up yet.')
+  return supabase
+}
 
-  if (uploadError) {
-    console.error('Error uploading file:', uploadError)
-    return null
+/** Published lessons for a level. `sample` is true when the database couldn't be reached. */
+export async function getLessons(level: Level): Promise<{ lessons: Lesson[]; sample: boolean }> {
+  const fallback = { lessons: SAMPLE_LESSONS.filter(l => l.level === level), sample: true }
+  if (!supabase) return fallback
+  const stop = new AbortController()
+  const timer = setTimeout(() => stop.abort(), 6000)
+  try {
+    const { data, error } = await supabase
+      .from('lessons').select('*, lesson_files(*)')
+      .eq('level', level).eq('published', true)
+      .order('lesson_number', { ascending: true })
+      .abortSignal(stop.signal)
+    if (error) throw error
+    return { lessons: data as Lesson[], sample: false }
+  } catch (e) {
+    console.warn('Lessons unavailable, showing samples.', e)
+    return fallback
+  } finally {
+    clearTimeout(timer)
   }
+}
 
-  const { data: urlData } = supabase.storage
-    .from('lesson-files')
-    .getPublicUrl(filePath)
+// ---- Professor only. The database enforces this with row-level security (see supabase-schema.sql). ----
 
-  const publicUrl = urlData.publicUrl
+export async function isEditor(): Promise<boolean> {
+  const { data, error } = await db().rpc('is_editor')
+  if (error) throw error
+  return data === true
+}
 
-  await supabase.from('lesson_files').insert({
-    lesson_id: lessonId,
-    file_name: file.name,
-    file_path: filePath,
-    file_type: fileType,
-    public_url: publicUrl,
+export async function getAllLessons(): Promise<Lesson[]> {
+  const { data, error } = await db().from('lessons').select('*, lesson_files(*)')
+    .order('level').order('semester').order('lesson_number')
+  if (error) throw error
+  return data as Lesson[]
+}
+
+export async function saveLesson(input: LessonInput, id?: string): Promise<string> {
+  const q = id ? db().from('lessons').update(input).eq('id', id) : db().from('lessons').insert(input)
+  const { data, error } = await q.select('id').single()
+  if (error) throw error
+  return data.id
+}
+
+export async function deleteLesson(lesson: Lesson) {
+  const { data, error } = await db().from('lessons').delete().eq('id', lesson.id).select('id')
+  if (error) throw error
+  if (!data.length) throw new Error('The lesson was not deleted. Try signing in again.')
+  const paths = (lesson.lesson_files || []).map(f => f.file_path)
+  if (paths.length) await db().storage.from('lesson-files').remove(paths)
+}
+
+export async function uploadLessonFile(lessonId: string, file: File) {
+  const ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const file_type = ['mp3', 'wav', 'm4a', 'ogg'].includes(ext) ? 'audio' : ext === 'pdf' ? 'pdf' : 'other'
+  // Storage keys must be plain ASCII, so Tibetan file names live only in the table.
+  const file_path = `${lessonId}/${crypto.randomUUID()}${ext ? '.' + ext : ''}`
+  const bucket = db().storage.from('lesson-files')
+  const up = await bucket.upload(file_path, file)
+  if (up.error) throw up.error
+  const { error } = await db().from('lesson_files').insert({
+    lesson_id: lessonId, file_name: file.name, file_path, file_type, public_url: bucket.getPublicUrl(file_path).data.publicUrl,
   })
+  if (error) {
+    await bucket.remove([file_path])
+    throw error
+  }
+}
 
-  return publicUrl
+export async function deleteLessonFile(file: LessonFile) {
+  const { error } = await db().from('lesson_files').delete().eq('id', file.id)
+  if (error) throw error
+  await db().storage.from('lesson-files').remove([file.file_path])
 }
