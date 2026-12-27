@@ -1,47 +1,127 @@
-# Tibetan Language Site for Columbia, NYU, UPenn and Cornell
+# Tibetan Language Learning Platform for NYU, Columbia, Cornell, UPenn, etc.
 
-An interactive site for learning to read Tibetan, made for Professor Sonam's courses at Columbia University (MESAAS).
+A full-stack, interactive language learning platform designed to make Tibetan language education more accessible through structured coursework, interactive exercises, and personalized learning tools.
 
-- **Entrance**: sign in, create an account, or continue as a guest, then choose a level
-- **Beginner**: alphabet with tracing, syllable builder, first words
-- **Intermediate**: short texts, particle drills, honorifics, news vocabulary
-- **Advanced**: classical texts with tap-to-gloss, all particles, verb stems, philosophy and literature
-- **Practice**: flashcards and quizzes with spaced review, including words saved while reading
-- **Lessons**: video, audio and files for each course, managed by the professor at `/teach`
-- **Prayer flags**: WebGL cloth that a gust tears loose when you enter or scroll (it hangs still for people who prefer reduced motion)
+Developed for Professor Sonam's Tibetan language courses at Columbia University, the platform supports students across beginner, intermediate, and advanced proficiency levels.
 
-Built with Next.js, Supabase and Vercel. Guests' progress stays in their browser; signed-in students' progress follows them.
+**[Live Application](https://tibetan-site.vercel.app/)** · **[Source Code](https://github.com/wondeng/tibetan-site)**
 
-## Run it
+## Overview
+
+The platform brings Tibetan language instruction, grammar exercises, reading comprehension, and course materials into a centralized digital learning environment.
+
+Students can explore the Tibetan writing system, practice constructing syllables, study grammatical structures, and work through authentic reading passages while tracking their learning progress.
+
+## Core Features
+
+| Feature | Implementation |
+|---|---|
+| Interactive Alphabet Trainer | Character recognition, handwriting tracing, and pronunciation resources |
+| Syllable Builder | Interactive construction of Tibetan syllables and stacked characters |
+| Reading Environment | Tibetan reading passages with interactive vocabulary definitions |
+| Grammar Exercises | Practice with particles, honorifics, and verb stems |
+| Adaptive Review | Flashcards and quizzes with spaced repetition |
+| Authentication | Registered accounts and guest access through Supabase |
+| Progress Persistence | Browser-based guest storage and database synchronization for authenticated users |
+| Instructor Dashboard | Authorized management of course materials and multimedia lessons |
+| Interactive Rendering | WebGL-based animated Tibetan prayer flags |
+
+## Technical Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js, React, TypeScript |
+| Styling | CSS Modules |
+| Database | PostgreSQL, Supabase |
+| Authentication | Supabase Auth |
+| Graphics | WebGL |
+| Deployment | Vercel |
+| Version Control | Git, GitHub |
+
+## System Architecture
+
+```text
+                  Next.js / React
+                         |
+           +-------------+-------------+
+           |             |             |
+    Learning Modules  User Accounts  Instructor Portal
+           |             |             |
+    Review Engine    Supabase Auth   Authorization
+           |             |             |
+           +-------------+-------------+
+                         |
+                 PostgreSQL Database
+```
+
+The application separates learning content, interactive components, authentication, and data persistence into modular layers, allowing new exercises and course materials to be introduced without restructuring the core application.
+
+## Engineering Highlights
+
+### Interactive Tibetan Character Learning
+
+Implemented character tracing, syllable construction, and interactive reading components designed around the linguistic structure of Tibetan, including its stacked characters and grammatical particles.
+
+### Persistent Learning Progress
+
+Supports both guest and authenticated learning sessions. Guest progress is maintained locally, while registered students can synchronize their learning progress across devices.
+
+### Database-Level Authorization
+
+Uses PostgreSQL row-level security policies to restrict lesson creation, modification, and deletion to authorized instructors, rather than relying solely on client-side access controls.
+
+### WebGL Rendering
+
+Incorporates an interactive prayer flag animation with simulated wind and cloth movement. The experience also respects reduced-motion accessibility preferences.
+
+## Project Structure
+
+```text
+src/
+├── app/           # Application routes and learning modules
+├── components/    # Reusable interactive UI components
+├── data/          # Linguistic content and exercise datasets
+└── lib/           # Database integration and progress management
+
+docs/              # Documentation and recording specifications
+public/audio/      # Pronunciation and audio resources
+supabase-schema.sql
+```
+
+## Running Locally
+
+Clone the repository and install dependencies:
 
 ```bash
+git clone https://github.com/wondeng/tibetan-site.git
+cd tibetan-site
 npm install
-cp .env.example .env.local   # then add your Supabase URL and anon key
+```
+
+Configure the environment:
+
+```bash
+cp .env.example .env.local
+```
+
+Add your Supabase project credentials, then start the development server:
+
+```bash
 npm run dev
 ```
 
-Without a working database the site still runs, and course pages show sample lessons.
+The application will be available at `http://localhost:3000`.
 
-## Set up the database
+## Motivation
 
-1. In [Supabase](https://supabase.com/dashboard), restore the old project or create a new one.
-2. Open **SQL Editor**, paste in all of `supabase-schema.sql`, and run it. It keeps any existing lessons.
-3. In **Authentication > Users**, add the professor with an email and password.
-4. In the SQL Editor, run this with that email:
-   `insert into editors select id from auth.users where email = '...';`
-5. Put the project URL and anon key in `.env.local` and in Vercel's environment variables, then redeploy.
+As someone of Tibetan heritage, I wanted to apply my background in computer science to a project that contributes to the accessibility and preservation of the Tibetan language.
 
-6. In **Authentication > URL Configuration**, set the Site URL to the live site.
-7. For student sign-ups, Supabase's built-in email only reaches your own team. Either connect an email service under **Authentication > SMTP**, or turn off "Confirm email" (then password reset emails won't reach students).
+This project combines software engineering, interactive education, and cultural preservation to create a practical resource for Tibetan language learners.
 
-Only people in the `editors` table can add, change or delete lessons. The database enforces this.
+## Author
 
-## Add recordings
+**Wonden Gyatso**
 
-Name each recording as listed in [docs/recordings.md](docs/recordings.md), put it in `public/audio/`, and push. Its play button appears on the next deploy.
+Computer Science, New York University
 
-## Where things are
-
-- `src/data/`: letters, spelling and pronunciation rules, reading texts, grammar, practice sets, sample lessons
-- `src/components/`: the interactive parts
-- `src/lib/`: database, audio lookup, review progress
+[GitHub](https://github.com/wondeng)
