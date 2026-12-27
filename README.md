@@ -1,4 +1,4 @@
-# Tibetan Language Program
+# Tibetan Language Site for Columbia, NYU, UPenn and Cornell
 
 An interactive site for learning to read Tibetan, made for Professor Sonam's courses at Columbia University (MESAAS).
 
